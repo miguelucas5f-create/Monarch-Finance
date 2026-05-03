@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0F172A">
+    <meta name="description" content="Monarch Finance - Controle financeiro premium com parcelas e calendário">
+    <title>Monarch Finance - Controle Financeiro Premium</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #0F172A; color: #F1F5F9; }
+        
+        /* Animações */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes crownGlow { 0%, 100% { filter: drop-shadow(0 4px 12px rgba(251,191,36,0.4)); transform: scale(1); } 50% { filter: drop-shadow(0 0 25px rgba(251,191,36,0.9)); transform: scale(1.05); } }
+        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+        
+        .animate-slide-up { animation: slideUp 0.5s ease forwards; }
+        .logo-crown { animation: crownGlow 2.5s ease-in-out infinite, float 4s ease-in-out infinite; }
+        
+        .card { background: #1E293B; border-radius: 28px; padding: 1.25rem; border: 1px solid rgba(251,191,36,0.15); transition: all 0.3s ease; }
+        .card:hover { border-color: rgba(251,191,36,0.4); transform: translateY(-3px); }
+        
+        .btn-primary { background: linear-gradient(135deg, #FBBF24 0%, #D97706 100%); color: #0F172A; padding: 14px 20px; border-radius: 40px; font-weight: 700; cursor: pointer; border: none; min-height: 48px; }
+        .btn-primary:active { transform: scale(0.97); }
+        
+        .input-field { width: 100%; padding: 14px 16px; border-radius: 20px; border: 1px solid #334155; background: #0F172A; font-size: 16px; color: #F1F5F9; min-height: 48px; }
+        .input-field:focus { outline: none; border-color: #FBBF24; box-shadow: 0 0 0 3px rgba(251,191,36,0.2); }
+        
+        .bottom-nav { background: #1E293B; border-top: 1px solid rgba(251,191,36,0.2); padding: 8px 16px 20px; position: fixed; bottom: 0; left: 0; right: 0; z-index: 50; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #94A3B8; background: transparent; border: none; padding: 8px 0; cursor: pointer; min-width: 44px; }
+        .nav-item.active { color: #FBBF24; font-weight: 600; transform: translateY(-3px); }
+        .nav-item i { font-size: 22px; }
+        
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+        .calendar-day { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #0F172A; border-radius: 20px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+        .calendar-day.has-payment { background: linear-gradient(135deg, #FBBF24 0%, #D97706 100%); color: #0F172A; font-weight: 700; }
+        .calendar-day:hover { transform: scale(1.05); }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15,23,42,0.95); backdrop-filter: blur(8px); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .modal-content { background: #1E293B; border-radius: 32px; max-width: 500px; width: 100%; max-height: 85vh; overflow-y: auto; border: 1px solid rgba(251,191,36,0.3); }
+        
+        .chart-container { position: relative; height: 200px; width: 100%; }
+        @media (max-width: 640px) { .chart-container { height: 180px; } }
+        
+        .sticky-header { position: sticky; top: 0; z-index: 20; background: #0F172A; border-bottom: 1px solid rgba(251,191,36,0.2); }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+        
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #1E293B; }
+        ::-webkit-scrollbar-thumb { background: #FBBF24; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-[#0F172A]">
+    <div id="app"></div>
+
+    <script>
+        // ==================== CATEGORIAS ====================
+        const EXPENSE_CATEGORIES = [
+            { id: 'moradia', name: 'Moradia', icon: 'fa-home' },
+            { id: 'alimentacao', name: 'Alimentação', icon: 'fa-utensils' },
+            { id: 'transporte', name: 'Transporte', icon: 'fa-car' },
+            { id: 'saude', name: 'Saúde', icon: 'fa-heartbeat' },
+            { id: 'educacao', name: 'Educação', icon: 'fa-graduation-cap' },
+            { id: 'lazer', name: 'Lazer', icon: 'fa-gamepad' },
+            { id: 'assinaturas', name: 'Assinaturas', icon: 'fa-newspaper' },
+            { id: 'compras', name: 'Compras', icon: 'fa-shopping-bag' },
+            { id: 'internet', name: 'Internet', icon: 'fa-wifi' },
+            { id: 'celular', name: 'Celular', icon: 'fa-mobile-alt' },
+            { id: 'outros', name: 'Outros', icon: 'fa-tag' }
+        ];
+
+        // ==================== STORAGE ====================
+        const Storage = {
+            set(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) {} },
+            get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch(e) { return null; } },
+            remove(key) { localStorage.removeItem(key); }
+        };
+
+        const Utils = {
+            formatCurrency(v) { return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v); },
+            formatDate(d) { return new Date(d).toLocaleDateString('pt-BR'); },
+            generateId() { return Date.now().toString(36) + Math.random().toString(36).substr(2, 6); },
+            getMonthName(m) { return ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][m]; },
+            getShortMonth(m) { return ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][m]; },
+            getCurrentMonth() { const d = new Date(); return { year: d.getFullYear(), month: d.getMonth(), monthName: this.getMonthName(d.getMonth()) }; }
+        };
+
+        // ==================== AUTH ====================
+        const AuthService = {
+            hash(pwd) { return btoa(pwd.split('').reverse().join('') + 'monarch'); },
+            register(name, email, password) {
+                const users = Storage.get('monarch_users') || [];
+                if (users.find(u => u.email === email)) return { success: false, error: 'E-mail já cadastrado' };
+                const newUser = { id: Utils.generateId(), name: name.trim(), email: email.toLowerCase(), password: this.hash(password), createdAt: new Date().toISOString() };
+                users.push(newUser);
+                Storage.set('monarch_users', users);
+                return { success: true, user: { id: newUser.id, name: newUser.name, email: newUser.email } };
+            },
+            login(email, password) {
+                const users = Storage.get('monarch_users') || [];
+                const user = users.find(u => u.email === email.toLowerCase() && u.password === this.hash(password));
+                if (!user) return { success: false, error: 'E-mail ou senha inválidos' };
+                Storage.set('monarch_current_user', { id: user.id, name: user.name, email: user.email });
+                return { success: true, user: { id: user.id, name: user.name, email: user.email } };
+            },
+            logout() { Storage.remove('monarch_current_user'); },
+            getCurrentUser() { return Storage.get('monarch_current_user'); }
+        };
+
+        // ==================== FINANCE SERVICE ====================
+        const FinanceService = {
+            getTransactions(userId) { return (Storage.get('monarch_transactions') || {})[userId] || []; },
+            saveTransactions(userId, data) { const all = Storage.get('monarch_transactions') || {}; all[userId] = data; Storage.set('monarch_transactions', all); },
+            addTransaction(userId, tx) { const list = this.getTransactions(userId); list.push({ ...tx, id: Utils.generateId(), createdAt: new Date().toISOString() }); this.saveTransactions(userId, list); },
+            deleteTransaction(userId, id) { this.saveTransactions(userId, this.getTransactions(userId).filter(t => t.id !== id)); },
+
+            getInstallments(userId) { return (Storage.get('monarch_installments') || {})[userId] || []; },
+            saveInstallments(userId, data) { const all = Storage.get('monarch_installments') || {}; all[userId] = data; Storage.set('monarch_installments', all); },
+            addInstallment(userId, data) {
+                const installments = this.getInstallments(userId);
+                const installmentValue = data.totalAmount / data.installmentCount;
+                const dueDates = [];
+                const startDate = new Date(data.startDate);
+                for (let i = 0; i < data.installmentCount; i++) {
+                    const due = new Date(startDate);
+                    due.setMonth(startDate.getMonth() + i);
+                    dueDates.push(due.toISOString().split('T')[0]);
+                }
+                const newInst = {
+                    id: Utils.generateId(),
+                    name: data.name,
+                    categoryId: data.categoryId,
+                    totalAmount: data.totalAmount,
+                    installmentCount: data.installmentCount,
+                    installmentValue,
+                    dueDates,
+                    paidInstallments: [],
+                    status: 'active',
+                    createdAt: new Date().toISOString()
+                };
+                installments.push(newInst);
+                this.saveInstallments(userId, installments);
+                return newInst;
+            },
+            payInstallment(userId, instId, dueDate) {
+                const installments = this.getInstallments(userId);
+                const inst = installments.find(i => i.id === instId);
+                if (inst && !inst.paidInstallments.includes(dueDate)) {
+                    inst.paidInstallments.push(dueDate);
+                    if (inst.paidInstallments.length === inst.installmentCount) inst.status = 'paid';
+                    this.saveInstallments(userId, installments);
+                    return true;
+                }
+                return false;
+            },
+            deleteInstallment(userId, id) { this.saveInstallments(userId, this.getInstallments(userId).filter(i => i.id !== id)); },
+            
+            getCurrentMonthInstallments(userId, year, month) {
+                const installments = this.getInstallments(userId);
+                const list = [];
+                installments.forEach(inst => {
+                    inst.dueDates.forEach((due, idx) => {
+                        const d = new Date(due);
+                        if (d.getFullYear() === year && d.getMonth() === month && !inst.paidInstallments.includes(due)) {
+                            list.push({ id: inst.id, name: inst.name, amount: inst.installmentValue, dueDate: due, categoryId: inst.categoryId, installmentNumber: idx+1, totalInstallments: inst.installmentCount });
+                        }
+                    });
+                });
+                return list;
+            },
+            getCurrentMonthInstallmentsTotal(userId, year, month) {
+                return this.getCurrentMonthInstallments(userId, year, month).reduce((s, i) => s + i.amount, 0);
+            },
+            getUpcomingPayments(userId, year, month) {
+                return this.getCurrentMonthInstallments(userId, year, month).sort((a,b) => new Date(a.dueDate) - new Date(b.dueDate));
+            },
+            getMonthlySummary(userId, year, month) {
+                const tx = this.getTransactions(userId);
+                const filtered = tx.filter(t => { const d = new Date(t.date); return d.getFullYear() === year && d.getMonth() === month; });
+                const income = filtered.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+                const expense = filtered.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+                return { income, expense, balance: income - expense };
+            },
+            getCurrentBalance(userId, year, month) {
+                const allTx = this.getTransactions(userId);
+                const totalIncome = allTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+                const totalExpense = allTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+                return totalIncome - totalExpense - this.getCurrentMonthInstallmentsTotal(userId, year, month);
+            },
+            getCategoryExpenses(userId, year, month) {
+                const tx = this.getTransactions(userId);
+                const filtered = tx.filter(t => { const d = new Date(t.date); return d.getFullYear() === year && d.getMonth() === month && t.type === 'expense'; });
+                const byCat = {};
+                filtered.forEach(t => { byCat[t.category] = (byCat[t.category] || 0) + t.amount; });
+                return byCat;
+            },
+            getMonthlyEvolution(userId) {
+                const now = new Date();
+                const months = [], incomes = [], expenses = [];
+                for (let i = 5; i >= 0; i--) {
+                    const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                    const sum = this.getMonthlySummary(userId, date.getFullYear(), date.getMonth());
+                    months.push(Utils.getShortMonth(date.getMonth()));
+                    incomes.push(sum.income);
+                    expenses.push(sum.expense);
+                }
+                return { months, incomes, expenses };
+            }
+        };
+
+        // ==================== STATE ====================
+        let currentUser = AuthService.getCurrentUser();
+        let currentTab = 'dashboard';
+        let calendarYear = new Date().getFullYear();
+        let calendarMonth = new Date().getMonth();
+
+        function showToast(msg, type = 'success') {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-24 left-4 right-4 ${type === 'success' ? 'bg-[#FBBF24] text-[#0F172A]' : 'bg-red-500 text-white'} text-center py-3 rounded-xl shadow-lg z-50 text-sm font-medium`;
+            toast.innerText = msg;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 2500);
+        }
+
+        function render() {
+            const app = document.getElementById('app');
+            if (!currentUser) {
+                app.innerHTML = renderAuth();
+                attachAuthEvents();
+            } else {
+                app.innerHTML = renderMainApp();
+                attachMainEvents();
+                setTimeout(() => initCharts(), 100);
+            }
+        }
+
+        function renderAuth() {
+            return `
+            <div class="min-h-screen flex items-center justify-center p-5 relative overflow-hidden">
+                <div class="absolute inset-0">
+                    <div class="absolute top-20 left-10 w-72 h-72 bg-[#FBBF24] rounded-full opacity-10 blur-3xl"></div>
+                    <div class="absolute bottom-20 right-10 w-96 h-96 bg-[#D97706] rounded-full opacity-10 blur-3xl"></div>
+                </div>
+                <div class="w-full max-w-sm relative z-10 animate-slide-up">
+                    <div class="text-center mb-8">
+                        <i class="fas fa-crown logo-crown text-6xl text-[#FBBF24]"></i>
+                        <h1 class="text-3xl font-bold bg-gradient-to-r from-[#FBBF24] to-[#D97706] bg-clip-text text-transparent mt-3">Monarch</h1>
+                        <p class="text-xs text-[#FBBF24] mt-1">FINANCE</p>
+                    </div>
+                    <div class="bg-[#1E293B] rounded-3xl p-6 border border-[#FBBF24]/20">
+                        <div class="flex gap-2 mb-6 bg-[#0F172A] rounded-2xl p-1">
+                            <button id="showLoginBtn" class="flex-1 py-3 rounded-xl font-semibold bg-[#FBBF24] text-[#0F172A]">Entrar</button>
+                            <button id="showRegisterBtn" class="flex-1 py-3 rounded-xl font-semibold text-gray-400">Criar</button>
+                        </div>
+                        <div id="loginPanel">
+                            <input type="email" id="loginEmail" placeholder="E-mail" class="input-field mb-3">
+                            <input type="password" id="loginPassword" placeholder="Senha" class="input-field mb-4">
+                            <button id="doLoginBtn" class="btn-primary w-full">Acessar</button>
+                        </div>
+                        <div id="registerPanel" style="display:none">
+                            <input type="text" id="regName" placeholder="Nome" class="input-field mb-3">
+                            <input type="email" id="regEmail" placeholder="E-mail" class="input-field mb-3">
+                            <input type="password" id="regPassword" placeholder="Senha (6+)" class="input-field mb-4">
+                            <button id="doRegisterBtn" class="btn-primary w-full">Criar conta</button>
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function attachAuthEvents() {
+            document.getElementById('showLoginBtn')?.addEventListener('click', () => {
+                document.getElementById('loginPanel').style.display = 'block';
+                document.getElementById('registerPanel').style.display = 'none';
+                document.getElementById('showLoginBtn').classList.add('bg-[#FBBF24]', 'text-[#0F172A]');
+                document.getElementById('showRegisterBtn').classList.remove('bg-[#FBBF24]', 'text-[#0F172A]');
+            });
+            document.getElementById('showRegisterBtn')?.addEventListener('click', () => {
+                document.getElementById('loginPanel').style.display = 'none';
+                document.getElementById('registerPanel').style.display = 'block';
+                document.getElementById('showRegisterBtn').classList.add('bg-[#FBBF24]', 'text-[#0F172A]');
+                document.getElementById('showLoginBtn').classList.remove('bg-[#FBBF24]', 'text-[#0F172A]');
+            });
+            document.getElementById('doLoginBtn')?.addEventListener('click', () => {
+                const res = AuthService.login(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);
+                if (res.success) { currentUser = res.user; render(); } else showToast(res.error, 'error');
+            });
+            document.getElementById('doRegisterBtn')?.addEventListener('click', () => {
+                const pwd = document.getElementById('regPassword').value;
+                if (pwd.length < 6) { showToast('Mínimo 6 caracteres', 'error'); return; }
+                const res = AuthService.register(document.getElementById('regName').value, document.getElementById('regEmail').value, pwd);
+                if (res.success) { showToast('Conta criada! Faça login'); document.getElementById('showLoginBtn').click(); }
+                else showToast(res.error, 'error');
+            });
+        }
+
+        function renderMainApp() {
+            const { monthName, year, month } = Utils.getCurrentMonth();
+            const balance = FinanceService.getCurrentBalance(currentUser.id, year, month);
+            const summary = FinanceService.getMonthlySummary(currentUser.id, year, month);
+            const installmentsTotal = FinanceService.getCurrentMonthInstallmentsTotal(currentUser.id, year, month);
+            const upcoming = FinanceService.getUpcomingPayments(currentUser.id, year, month);
+            const categoryData = FinanceService.getCategoryExpenses(currentUser.id, year, month);
+            
+            let content = '';
+            if (currentTab === 'dashboard') content = renderDashboard(balance, summary, installmentsTotal, upcoming, categoryData, monthName);
+            else if (currentTab === 'transactions') content = renderTransactions();
+            else if (currentTab === 'installments') content = renderInstallments();
+            else if (currentTab === 'calendar') content = renderCalendar();
+            else if (currentTab === 'reports') content = renderReports();
+            else content = renderSettings();
+
+            return `
+            <div class="pb-24">
+                <div class="sticky-header px-5 pt-4 pb-3">
+                    <div class="flex justify-between items-center">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-crown text-2xl text-[#FBBF24]"></i>
+                            <div>
+                                <h1 class="text-xl font-bold text-[#FBBF24]">Monarch</h1>
+                                <p class="text-xs text-gray-400">Olá, ${currentUser.name.split(' ')[0]}</p>
+                            </div>
+                        </div>
+                        <button onclick="window.logout()" class="p-2 rounded-full bg-red-600/20 text-red-400"><i class="fas fa-sign-out-alt"></i></button>
+                    </div>
+                </div>
+                <div class="px-4 py-4 space-y-5">${content}</div>
+                <div class="bottom-nav safe-bottom">
+                    <div class="flex justify-around">
+                        <button onclick="window.setTab('dashboard')" class="nav-item ${currentTab === 'dashboard' ? 'active' : ''}"><i class="fas fa-tachometer-alt"></i><span>Início</span></button>
+                        <button onclick="window.setTab('transactions')" class="nav-item ${currentTab === 'transactions' ? 'active' : ''}"><i class="fas fa-exchange-alt"></i><span>Transações</span></button>
+                        <button onclick="window.setTab('installments')" class="nav-item ${currentTab === 'installments' ? 'active' : ''}"><i class="fas fa-tags"></i><span>Parcelas</span></button>
+                        <button onclick="window.setTab('calendar')" class="nav-item ${currentTab === 'calendar' ? 'active' : ''}"><i class="fas fa-calendar-alt"></i><span>Calendário</span></button>
+                        <button onclick="window.setTab('reports')" class="nav-item ${currentTab === 'reports' ? 'active' : ''}"><i class="fas fa-chart-bar"></i><span>Relatórios</span></button>
+                        <button onclick="window.setTab('settings')" class="nav-item ${currentTab === 'settings' ? 'active' : ''}"><i class="fas fa-cog"></i><span>Config</span></button>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function renderDashboard(balance, summary, installmentsTotal, upcoming, categoryData, monthName) {
+            const hasData = Object.keys(categoryData).length > 0;
+            return `
+            <div class="grid grid-cols-2 gap-3">
+                <div class="card"><p class="text-gray-400 text-sm">💰 Saldo</p><p class="text-2xl font-bold ${balance >= 0 ? 'text-[#FBBF24]' : 'text-red-500'}">${Utils.formatCurrency(balance)}</p></div>
+                <div class="card"><p class="text-gray-400 text-sm">📈 Receitas</p><p class="text-xl font-bold text-green-400">${Utils.formatCurrency(summary.income)}</p><p class="text-sm text-red-400">Desp: ${Utils.formatCurrency(summary.expense)}</p></div>
+                <div class="card"><p class="text-gray-400 text-sm">📋 Parcelas</p><p class="text-xl font-bold text-[#FBBF24]">${Utils.formatCurrency(installmentsTotal)}</p></div>
+                <div class="card"><p class="text-gray-400 text-sm">⏰ Pendentes</p><p class="text-xl font-bold text-[#FBBF24]">${upcoming.length}</p></div>
+            </div>
+            <div class="card"><h3 class="font-semibold mb-3 text-[#FBBF24]">📊 Despesas - ${monthName}</h3><div class="chart-container"><canvas id="categoryChart"></canvas></div>${!hasData ? '<p class="text-center text-gray-500 text-sm mt-3">Nenhuma despesa</p>' : ''}</div>
+            <div class="card"><h3 class="font-semibold mb-3 text-[#FBBF24]">📅 Próximas parcelas</h3>${upcoming.length === 0 ? '<p class="text-gray-500 text-center py-3">Nenhuma parcela</p>' : upcoming.slice(0, 3).map(p => `<div class="flex justify-between py-2 border-b border-gray-700"><div><p class="font-medium">${p.name}</p><p class="text-xs text-gray-400">Vence ${Utils.formatDate(p.dueDate)}</p></div><p class="font-bold text-[#FBBF24]">${Utils.formatCurrency(p.amount)}</p></div>`).join('')}</div>`;
+        }
+
+        function renderTransactions() {
+            const transactions = FinanceService.getTransactions(currentUser.id).sort((a,b) => new Date(b.date) - new Date(a.date));
+            return `
+            <div class="card">
+                <div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-[#FBBF24]">📝 Transações</h3><button id="newTransBtn" class="bg-[#FBBF24] text-[#0F172A] px-4 py-2 rounded-full text-sm font-bold">+ Nova</button></div>
+                <div class="space-y-2 max-h-[500px] overflow-y-auto">
+                    ${transactions.length === 0 ? '<div class="text-center py-8 text-gray-500">Nenhuma transação</div>' : transactions.map(t => `
+                        <div class="flex justify-between items-center p-3 bg-[#0F172A] rounded-2xl">
+                            <div><p class="font-medium">${t.description}</p><p class="text-xs text-gray-500">${Utils.formatDate(t.date)}</p></div>
+                            <div class="text-right"><p class="font-bold ${t.type === 'income' ? 'text-green-400' : 'text-red-400'}">${t.type === 'income' ? '+' : '-'} ${Utils.formatCurrency(t.amount)}</p><button onclick="window.deleteTransaction('${t.id}')" class="text-red-500 text-xs"><i class="fas fa-trash"></i></button></div>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+            <div id="transModal" style="display:none" class="modal-overlay"><div class="modal-content p-5"><h3 class="font-bold text-lg text-[#FBBF24] mb-3">Nova Transação</h3><select id="transType" class="input-field mb-3"><option value="expense">Despesa</option><option value="income">Receita</option></select><input id="transDesc" placeholder="Descrição" class="input-field mb-3"><input id="transAmount" type="number" placeholder="Valor" class="input-field mb-3"><select id="transCategory" class="input-field mb-3">${EXPENSE_CATEGORIES.map(c => `<option value="${c.name}">${c.name}</option>`).join('')}</select><input id="transDate" type="date" class="input-field mb-4"><div class="flex gap-2"><button id="saveTransBtn" class="btn-primary flex-1">Salvar</button><button onclick="window.closeModal()" class="flex-1 py-3 rounded-full bg-gray-700">Cancelar</button></div></div></div>`;
+        }
+
+        function renderInstallments() {
+            const installments = FinanceService.getInstallments(currentUser.id);
+            let html = `<div class="card"><div class="flex justify-between items-center mb-4"><h3 class="font-semibold text-[#FBBF24]">🏷️ Parceladas</h3><button id="newInstallmentBtn" class="bg-[#FBBF24] text-[#0F172A] px-4 py-2 rounded-full text-sm font-bold">+ Nova</button></div>`;
+            if (installments.length === 0) html += `<div class="text-center py-8 text-gray-500">Nenhuma compra parcelada</div>`;
+            installments.forEach(inst => {
+                const paid = inst.paidInstallments.length;
+                const percent = (paid / inst.installmentCount) * 100;
+                html += `<div class="bg-[#0F172A] rounded-2xl p-3 mb-3"><div class="flex justify-between"><div><p class="font-semibold">${inst.name}</p><p class="text-xs text-gray-400">${inst.installmentCount}x de ${Utils.formatCurrency(inst.installmentValue)}</p></div><div><p class="text-sm">${paid}/${inst.installmentCount}</p></div></div><div class="w-full bg-gray-700 rounded-full h-2 mt-2"><div class="bg-[#FBBF24] h-2 rounded-full" style="width: ${percent}%"></div></div><div class="flex gap-2 mt-3">${inst.status !== 'paid' ? `<button onclick="window.showPayInstallment('${inst.id}')" class="flex-1 bg-green-600 text-white py-2 rounded-full text-sm">Pagar</button>` : ''}<button onclick="window.deleteInstallment('${inst.id}')" class="flex-1 bg-red-600 text-white py-2 rounded-full text-sm">Remover</button></div></div>`;
+            });
+            html += `</div>
+            <div id="installmentModal" style="display:none" class="modal-overlay"><div class="modal-content p-5"><h3 class="font-bold text-lg text-[#FBBF24] mb-3">Nova Parcela</h3><input id="instName" placeholder="Nome" class="input-field mb-3"><div class="grid grid-cols-3 gap-2 mb-3">${EXPENSE_CATEGORIES.map(c => `<button type="button" onclick="window.selectCategoryInst('${c.id}')" id="catBtn_${c.id}" class="p-2 rounded-xl text-center bg-[#0F172A] text-[#FBBF24]"><i class="fas ${c.icon} text-xl"></i><span class="text-xs">${c.name}</span></button>`).join('')}</div><input type="hidden" id="instCategory" value="moradia"><input id="instTotal" type="number" placeholder="Valor total" class="input-field mb-3"><input id="instCount" type="number" placeholder="Parcelas" class="input-field mb-3"><input id="instStartDate" type="date" class="input-field mb-3"><div class="bg-[#0F172A] p-3 rounded-xl text-center mb-4"><p class="text-gray-400">Parcela:</p><p class="text-xl font-bold text-[#FBBF24]" id="previewValue">R$ 0,00</p></div><div class="flex gap-2"><button id="saveInstallmentBtn" class="btn-primary flex-1">Salvar</button><button onclick="window.closeModal()" class="flex-1 py-3 rounded-full bg-gray-700">Cancelar</button></div></div></div>
+            <div id="payModal" style="display:none" class="modal-overlay"><div class="modal-content p-5"><h3 class="font-bold text-lg text-[#FBBF24] mb-3">Pagar parcela</h3><div id="payOptions"></div><button onclick="window.closeModal()" class="mt-4 w-full py-3 rounded-full bg-gray-700">Cancelar</button></div></div>`;
+            return html;
+        }
+
+        function renderCalendar() {
+            const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+            const daysInMonth = new Date(calendarYear, calendarMonth+1, 0).getDate();
+            const payments = FinanceService.getUpcomingPayments(currentUser.id, calendarYear, calendarMonth);
+            let html = `<div class="card"><div class="flex justify-between items-center mb-4"><button onclick="window.prevMonth()" class="p-3 rounded-full bg-[#0F172A] text-[#FBBF24]"><i class="fas fa-chevron-left"></i></button><h2 class="font-bold text-[#FBBF24]">${Utils.getMonthName(calendarMonth)} ${calendarYear}</h2><button onclick="window.nextMonth()" class="p-3 rounded-full bg-[#0F172A] text-[#FBBF24]"><i class="fas fa-chevron-right"></i></button></div><div class="calendar-grid mb-2">${['D','S','T','Q','Q','S','S'].map(d => `<div class="text-center text-sm text-gray-500">${d}</div>`).join('')}</div><div class="calendar-grid">`;
+            for (let i = 0; i < firstDay; i++) html += `<div></div>`;
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${calendarYear}-${String(calendarMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                const has = payments.some(p => p.dueDate === dateStr);
+                html += `<div class="calendar-day ${has ? 'has-payment' : ''}" onclick="window.showDayDetails('${dateStr}')"><span>${d}</span>${has ? '<i class="fas fa-star text-[8px] mt-1"></i>' : ''}</div>`;
+            }
+            html += `</div></div><div id="dayModal" style="display:none" class="modal-overlay"><div class="modal-content p-5"><h3 id="dayModalTitle" class="font-bold text-lg text-[#FBBF24]"></h3><div id="dayModalPayments"></div><button onclick="window.closeModal()" class="mt-4 w-full py-3 rounded-full bg-gray-700">Fechar</button></div></div>`;
+            return html;
+        }
+
+        function renderReports() {
+            return `<div class="card"><h3 class="font-bold mb-3 text-[#FBBF24]">📈 Evolução 6 meses</h3><div class="chart-container"><canvas id="evolutionChart"></canvas></div></div>`;
+        }
+
+        function renderSettings() {
+            return `<div class="card"><h3 class="font-bold text-[#FBBF24] mb-4">⚙️ Configurações</h3><button onclick="window.logout()" class="w-full bg-red-600 text-white py-3 rounded-full text-sm">Sair da conta</button></div>`;
+        }
+
+        function initCharts() {
+            const { year, month } = Utils.getCurrentMonth();
+            const catExp = FinanceService.getCategoryExpenses(currentUser.id, year, month);
+            const catCtx = document.getElementById('categoryChart')?.getContext('2d');
+            if (catCtx && Object.keys(catExp).length > 0) {
+                new Chart(catCtx, { type: 'doughnut', data: { labels: Object.keys(catExp), datasets: [{ data: Object.values(catExp), backgroundColor: ['#FBBF24','#D97706','#F59E0B','#FCD34D','#FDE68A'] }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { color: '#94A3B8' } } } } });
+            }
+            const evol = FinanceService.getMonthlyEvolution(currentUser.id);
+            const evolCtx = document.getElementById('evolutionChart')?.getContext('2d');
+            if (evolCtx) {
+                new Chart(evolCtx, { type: 'line', data: { labels: evol.months, datasets: [{ label: 'Receitas', data: evol.incomes, borderColor: '#FBBF24', fill: true }, { label: 'Despesas', data: evol.expenses, borderColor: '#EF4444', fill: true }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { color: '#94A3B8' } } } } });
+            }
+        }
+
+        function attachMainEvents() {
+            document.getElementById('newTransBtn')?.addEventListener('click', () => openTransactionModal());
+            document.getElementById('newInstallmentBtn')?.addEventListener('click', () => openInstallmentModal());
+            const totalInput = document.getElementById('instTotal');
+            const countInput = document.getElementById('instCount');
+            if (totalInput && countInput) {
+                const updatePreview = () => { const total = parseFloat(totalInput.value) || 0; const count = parseInt(countInput.value) || 1; document.getElementById('previewValue').innerText = Utils.formatCurrency(total / count); };
+                totalInput.addEventListener('input', updatePreview);
+                countInput.addEventListener('input', updatePreview);
+            }
+        }
+
+        let selectedCatId = 'moradia';
+        window.selectCategoryInst = (id) => { selectedCatId = id; document.getElementById('instCategory').value = id; };
+        window.openTransactionModal = () => openTransactionModal();
+        window.openInstallmentModal = () => openInstallmentModal();
+        window.showPayInstallment = (id) => {
+            const inst = FinanceService.getInstallments(currentUser.id).find(i => i.id === id);
+            if (!inst) return;
+            const unpaid = inst.dueDates.filter(d => !inst.paidInstallments.includes(d));
+            const modal = document.getElementById('payModal');
+            document.getElementById('payOptions').innerHTML = unpaid.map(due => `<button onclick="window.paySpecificInstallment('${id}', '${due}')" class="w-full text-left p-3 bg-[#0F172A] rounded-xl mb-2"><p>📅 Vence ${Utils.formatDate(due)}</p><p class="font-bold text-[#FBBF24]">${Utils.formatCurrency(inst.installmentValue)}</p></button>`).join('');
+            modal.style.display = 'flex';
+        };
+        window.paySpecificInstallment = (id, due) => { FinanceService.payInstallment(currentUser.id, id, due); showToast('Parcela paga!'); window.closeModal(); render(); };
+        window.showDayDetails = (dateStr) => {
+            const payments = FinanceService.getUpcomingPayments(currentUser.id, calendarYear, calendarMonth).filter(p => p.dueDate === dateStr);
+            const modal = document.getElementById('dayModal');
+            document.getElementById('dayModalTitle').innerHTML = `${Utils.formatDate(dateStr)}`;
+            document.getElementById('dayModalPayments').innerHTML = payments.map(p => `<div class="flex justify-between items-center p-3 bg-[#0F172A] rounded-xl mb-2"><div><p class="font-medium">${p.name}</p><p class="text-xs">Parcela ${p.installmentNumber}/${p.totalInstallments}</p></div><button onclick="window.paySpecificInstallment('${p.id}','${p.dueDate}');window.closeModal();" class="bg-[#FBBF24] text-[#0F172A] px-4 py-2 rounded-full text-sm">Pagar</button></div>`).join('');
+            modal.style.display = 'flex';
+        };
+        window.deleteTransaction = (id) => { FinanceService.deleteTransaction(currentUser.id, id); showToast('Removido'); render(); };
+        window.deleteInstallment = (id) => { if(confirm('Remover?')) { FinanceService.deleteInstallment(currentUser.id, id); showToast('Removido'); render(); } };
+        window.closeModal = () => { document.querySelectorAll('.modal-overlay').forEach(m => m.style.display = 'none'); };
+        window.setTab = (tab) => { currentTab = tab; render(); };
+        window.logout = () => { AuthService.logout(); currentUser = null; render(); };
+        window.prevMonth = () => { if (calendarMonth === 0) { calendarMonth = 11; calendarYear--; } else calendarMonth--; render(); };
+        window.nextMonth = () => { if (calendarMonth === 11) { calendarMonth = 0; calendarYear++; } else calendarMonth++; render(); };
+
+        function openTransactionModal() {
+            const modal = document.getElementById('transModal');
+            document.getElementById('transDate').value = new Date().toISOString().split('T')[0];
+            modal.style.display = 'flex';
+            document.getElementById('saveTransBtn').onclick = () => {
+                const type = document.getElementById('transType').value;
+                const desc = document.getElementById('transDesc').value;
+                const amount = parseFloat(document.getElementById('transAmount').value);
+                const category = document.getElementById('transCategory').value;
+                const date = document.getElementById('transDate').value;
+                if (!desc || !amount) { showToast('Preencha os campos', 'error'); return; }
+                FinanceService.addTransaction(currentUser.id, { type, description: desc, amount, category, date });
+                showToast('Adicionada!');
+                window.closeModal();
+                render();
+            };
+        }
+
+        function openInstallmentModal() {
+            const modal = document.getElementById('installmentModal');
+            document.getElementById('instStartDate').value = new Date().toISOString().split('T')[0];
+            modal.style.display = 'flex';
+            document.getElementById('saveInstallmentBtn').onclick = () => {
+                const name = document.getElementById('instName').value;
+                const total = parseFloat(document.getElementById('instTotal').value);
+                const count = parseInt(document.getElementById('instCount').value);
+                const startDate = document.getElementById('instStartDate').value;
+                const category = document.getElementById('instCategory').value;
+                if (!name || !total || !count || !startDate) { showToast('Preencha tudo', 'error'); return; }
+                FinanceService.addInstallment(currentUser.id, { name, totalAmount: total, installmentCount: count, startDate, categoryId: category });
+                showToast('Adicionada!');
+                window.closeModal();
+                render();
+            };
+        }
+
+        render();
+    </script>
+</body>
+</html>
